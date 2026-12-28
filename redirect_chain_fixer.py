@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """
-redirect-chain-fixer — find redirect chains & loops, output ready-to-paste fixes.
+redirect-chain-fixer: find redirect chains and loops and write the fix rules.
 
-Redirect chains (A→B→C→…) waste crawl budget, add latency, and leak link
-equity at every hop. Finding them is easy; *fixing* them is tedious — so this
-tool doesn't stop at a report: for every chain it emits the exact
-**.htaccess or nginx rule** that collapses the chain start→final.
+For every chain of two or more redirects it prints an .htaccess or nginx rule
+from the start URL to the final one.
 
-Input: URLs as arguments, a file of URLs (one per line), or a sitemap URL
-(the tool checks every URL listed in it).
+Input: URLs as arguments, a file of URLs (one per line), or a sitemap URL.
 
-Zero dependencies. Standard library only.
+Standard library only.
 
 Usage:
     python3 redirect_chain_fixer.py http://example.com/old-page
@@ -18,7 +15,7 @@ Usage:
     python3 redirect_chain_fixer.py --sitemap https://example.com/sitemap.xml
     python3 redirect_chain_fixer.py --file urls.txt --json
 
-MIT License. https://github.com/seoprocheck/redirect-chain-fixer
+MIT License. https://github.com/neovalabs/redirect-chain-fixer
 """
 from __future__ import annotations
 
@@ -31,7 +28,7 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
 __version__ = "1.0.0"
-UA = f"redirect-chain-fixer/{__version__} (+https://github.com/seoprocheck/redirect-chain-fixer)"
+UA = f"redirect-chain-fixer/{__version__} (+https://github.com/neovalabs/redirect-chain-fixer)"
 
 
 def head_status(url: str, timeout: int) -> tuple[int, str | None]:
@@ -156,12 +153,12 @@ def print_result(r: dict, fmt: str) -> None:
     if rule:
         print(f"      {C.BLD}fix:{C.RST} {rule}")
     if r["loop"]:
-        print(f"      {C.RED}redirect loop — break it server-side; crawlers abandon loops{C.RST}")
+        print(f"      {C.RED}redirect loop, fix it on the server{C.RST}")
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="redirect-chain-fixer",
-                                description="Find redirect chains/loops and emit ready-to-paste collapse rules.")
+                                description="Find redirect chains and loops and write rules that collapse the chains.")
     p.add_argument("urls", nargs="*", help="URL(s) to trace")
     p.add_argument("--file", help="file with one URL per line")
     p.add_argument("--sitemap", help="check every URL in this sitemap")
@@ -184,7 +181,7 @@ def main(argv=None) -> int:
             return 2
     urls = [u if u.startswith(("http://", "https://")) else "https://" + u for u in urls]
     if not urls:
-        p.error("no URLs — pass URLs, --file, or --sitemap")
+        p.error("no URLs: pass URLs, --file or --sitemap")
 
     results = [trace(u, args.max_hops, args.timeout) for u in urls]
     chains = [r for r in results if r["redirect_count"] >= 2 or r["loop"]]
@@ -203,7 +200,7 @@ def main(argv=None) -> int:
         print("-" * 70)
         print(f"  {len(chains)} chain(s)/loop(s) found in {len(results)} URL(s)")
         if rules:
-            print(f"\n{C.BLD}All collapse rules ({args.format}) — paste into your config:{C.RST}")
+            print(f"\n{C.BLD}All collapse rules ({args.format}), to paste into your config:{C.RST}")
             for x in rules:
                 print(f"  {x}")
         print()
